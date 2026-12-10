@@ -1,0 +1,28 @@
+{
+  "name": "rotasertao",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema web de gestão operacional, escala dinâmica e arrecadação para transporte complementar.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c yellow,cyan \"npm run dev -w @rotasertao/api\" \"npm run dev -w @rotasertao/web\"",
+    "build": "npm run build -w @rotasertao/api && npm run build -w @rotasertao/web",
+    "test": "npm run test -w @rotasertao/api && npm run test -w @rotasertao/web",
+    "lint": "npm run lint -w @rotasertao/api && npm run lint -w @rotasertao/web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "npm run db:generate -w @rotasertao/api",
+    "db:migrate": "npm run db:migrate -w @rotasertao/api",
+    "db:seed": "npm run db:seed -w @rotasertao/api",
+    "db:studio": "npm run db:studio -w @rotasertao/api"
+  },
+  "engines": {
+    "node": ">=20.19 <23"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.4.2"
+  }
+}

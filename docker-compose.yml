@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rotasertao-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rotasertao}
+      POSTGRES_USER: ${POSTGRES_USER:-rotasertao}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rotasertao_local}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - rotasertao_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-rotasertao} -d ${POSTGRES_DB:-rotasertao}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rotasertao_postgres_data:

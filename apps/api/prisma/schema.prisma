@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  FISCAL
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum ScaleStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum PatioStatus {
+  WAITING
+  BOARDING
+  IN_TRANSIT
+  COMPLETED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  name                String
+  email               String               @unique
+  registration        String               @unique
+  passwordHash        String
+  role                UserRole
+  status              RecordStatus         @default(ACTIVE)
+  activeBooth         String?
+  driverId            String?              @unique
+  driver              Driver?              @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  scalesAssigned      DailyScale[]         @relation("RouteDuty")
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  shifts               Shift[]
+  scalesCreated        DailyScale[]         @relation("ScaleCreator")
+  feesReceived         Fee[]                @relation("FeeReceiver")
+  auditLogs            AuditLog[]
+  passwordResetTokens  PasswordResetToken[]
+  authSessions         AuthSession[]
+  termsAcknowledgements TermsAcknowledgement[]
+}
+
+model Driver {
+  id          String       @id @default(cuid())
+  name        String
+  cpf         String       @unique
+  cnh         String       @unique
+  cnhExpiresAt DateTime
+  status      RecordStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  vehicles    Vehicle[]
+  fiscal      User?
+  routeId     String?
+  route       Route?       @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  dutyWeekday Int?
+  contributions AssociationContribution[]
+
+  @@index([routeId])
+  @@unique([routeId, dutyWeekday])
+}
+
+model Vehicle {
+  id                  String       @id @default(cuid())
+  plate               String       @unique
+  model               String
+  inspectionNumber    String?      @db.VarChar(60)
+  inspectionExpiresAt DateTime
+  status              RecordStatus @default(ACTIVE)
+  driverId            String
+  driver              Driver       @relation(fields: [driverId], references: [id])
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  scaleEntries        ScaleEntry[]
+
+  @@index([driverId])
+}
+
+model Route {
+  id          String       @id @default(cuid())
+  origin      String
+  destination String
+  feeAmount   Decimal      @db.Decimal(10, 2)
+  departureFeeEnabled Boolean @default(false)
+  status      RecordStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  scales      DailyScale[]
+  drivers     Driver[]
+
+  @@unique([origin, destination])
+}
+
+model Shift {
+  id             String      @id @default(cuid())
+  openedAt       DateTime    @default(now())
+  closedAt       DateTime?
+  openingBalance Decimal     @default(0) @db.Decimal(10, 2)
+  expectedAmount Decimal     @default(0) @db.Decimal(10, 2)
+  declaredAmount Decimal?    @db.Decimal(10, 2)
+  status         ShiftStatus @default(OPEN)
+  fiscalId       String
+  fiscal         User        @relation(fields: [fiscalId], references: [id])
+  fees           Fee[]
+
+  @@index([fiscalId, status])
+}
+
+model DailyScale {
+  id          String      @id @default(cuid())
+  operationDate DateTime  @db.Date
+  drawnAt     DateTime?
+  publishedAt DateTime?
+  status      ScaleStatus @default(DRAFT)
+  routeId     String
+  route       Route       @relation(fields: [routeId], references: [id])
+  createdById String
+  createdBy   User        @relation("ScaleCreator", fields: [createdById], references: [id])
+  dutyFiscalId String?
+  dutyFiscal   User? @relation("RouteDuty", fields: [dutyFiscalId], references: [id], onDelete: Restrict)
+  entries     ScaleEntry[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([operationDate, routeId])
+  @@unique([operationDate, dutyFiscalId])
+  @@index([createdById])
+}
+
+model ScaleEntry {
+  id          String      @id @default(cuid())
+  position    Int
+  queuePosition Int
+  plannedTime String? @db.VarChar(5)
+  patioStatus PatioStatus @default(WAITING)
+  scaleId     String
+  scale       DailyScale  @relation(fields: [scaleId], references: [id], onDelete: Cascade)
+  vehicleId   String
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id])
+  trips       Trip[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([scaleId, position])
+  @@unique([scaleId, queuePosition])
+  @@unique([scaleId, vehicleId])
+  @@index([patioStatus])
+}
+
+model Trip {
+  id           String     @id @default(cuid())
+  scaleEntryId String
+  scaleEntry   ScaleEntry @relation(fields: [scaleEntryId], references: [id])
+  sequence     Int
+  active       Boolean    @default(true)
+  departedAt   DateTime?
+  returnedAt   DateTime?
+  feeAmount    Decimal    @db.Decimal(10, 2)
+  feeExpected  Boolean    @default(false)
+  plannedTime  String?    @db.VarChar(5)
+  fee          Fee?
+
+  @@unique([scaleEntryId, sequence])
+  @@index([departedAt])
+}
+
+model Fee {
+  id          String     @id @default(cuid())
+  amount      Decimal    @db.Decimal(10, 2)
+  cashGiven   Decimal?   @db.Decimal(10, 2)
+  changeGiven Decimal?   @db.Decimal(10, 2)
+  paidAt      DateTime   @default(now())
+  tripId      String    @unique
+  trip        Trip      @relation(fields: [tripId], references: [id])
+  shiftId     String
+  shift       Shift      @relation(fields: [shiftId], references: [id])
+  receivedById String
+  receivedBy User        @relation("FeeReceiver", fields: [receivedById], references: [id])
+
+  @@index([shiftId])
+  @@index([receivedById])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entity     String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuthSession {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model TermsAcknowledgement {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version    String   @db.VarChar(32)
+  acceptedAt DateTime @default(now())
+
+  @@id([userId, version])
+}
+
+model AssociationPolicy {
+  id         String @id
+  startMonth String @db.VarChar(7)
+}
+
+model AssociationContribution {
+  id         String   @id @default(cuid())
+  driverId   String
+  driver     Driver   @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  month      String   @db.VarChar(7)
+  amountCents Int
+  receivedAt DateTime @default(now())
+
+  @@unique([driverId, month])
+  @@index([month])
+}
+
+model AssociationExpense {
+  id          String   @id @default(cuid())
+  month       String   @db.VarChar(7)
+  category    String   @db.VarChar(24)
+  description String   @db.VarChar(160)
+  amountCents Int
+  recordedAt  DateTime @default(now())
+
+  @@index([month])
+}
+
+model AuthThrottle {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+}
