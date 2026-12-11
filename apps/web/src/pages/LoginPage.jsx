@@ -13,17 +13,21 @@ export function LoginPage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (loading) return;
     setError('');
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/login', form);
+      const { data } = await api.post('/auth/login', form, { timeout: 65_000 });
       storeSession(data.data.token);
       navigate(data.data.user.role === 'ADMIN' ? '/dashboard' : '/patio');
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.message ??
-          'Não foi possível acessar. Verifique se a API está ativa.',
-      );
+      if (['ECONNABORTED', 'ETIMEDOUT'].includes(requestError.code)) {
+        setError('O servidor demorou para responder. Aguarde um momento e tente novamente.');
+      } else if (!requestError.response || requestError.response.status >= 500) {
+        setError('Não foi possível conectar ao servidor. Tente novamente em instantes.');
+      } else {
+        setError(requestError.response.data?.message ?? 'Não foi possível entrar.');
+      }
     } finally {
       setLoading(false);
     }

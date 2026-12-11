@@ -10,9 +10,9 @@ Arquitetura do DEI: **Vercel (React) → Render (API) → Supabase (PostgreSQL)*
 
 ## 1. Repositório independente
 
-- Crie um repositório privado exclusivo para o RotaSertão no GitHub. Confira `git remote -v` antes de configurar `origin`; não reutilize o remoto do DecisionLog.
-- Revise `git status`, confirme que o histórico não tem segredos e publique a branch escolhida. Autorize os aplicativos do Render e da Vercel somente para esse repositório.
-- Na primeira publicação, envie somente a branch local auditada `publicacao` como `main` do remoto (`git push origin publicacao:main`). Não use `--all` nem `--mirror`: o histórico anterior fica local.
+- A homologação usa o [repositório público exclusivo do RotaSertão](https://github.com/Jamille-mp/RotaSertao). Confira `git remote -v` antes de publicar; não use o remoto do DecisionLog.
+- Trabalhe a partir de `origin/main` e revise os arquivos e o histórico antes do push. Não use `--all` nem `--mirror`: o histórico anterior fica local. Autorize o acesso dos serviços somente ao repositório do RotaSertão.
+- Consulte o [registro da homologação](HOMOLOGACAO.md) para o commit de referência e as verificações.
 
 ## 2. Banco Supabase
 
@@ -22,7 +22,21 @@ Arquitetura do DEI: **Vercel (React) → Render (API) → Supabase (PostgreSQL)*
 
 ## 3. API Render
 
-- Crie um **Blueprint** a partir do repositório e do `render.yaml` da raiz. A configuração inicial usa o plano gratuito para demonstração, sem publicação automática.
+- A homologação foi criada manualmente em **New → Web Service → Public Git Repository**, usando a URL do repositório, a branch `main`, Node, plano gratuito e diretório raiz vazio. O `render.yaml` é a configuração equivalente para quem usar um Blueprint; ele não gerencia o serviço manual já criado.
+- Use `NODE_ENV=production`, Node 22 e `/api/ready` como **Health Check Path**.
+
+**Build Command**
+
+```sh
+npm ci --include=dev && npm run db:generate && npm run build -w @rotasertao/api
+```
+
+**Start Command**
+
+```sh
+npm run db:deploy -w @rotasertao/api && npm run start -w @rotasertao/api
+```
+
 - Defina `DATABASE_URL` e `WEB_URL` (origem HTTPS da Vercel, sem barra final e sem caminho). Configure também `PRIVACY_CONTROLLER` e `PRIVACY_CONTACT` com os dados reais de privacidade. Consulte o [checklist de privacidade](PRIVACIDADE.md).
 - Deixe o Render gerar `JWT_SECRET`. A primeira inicialização aplica as migrações antes de iniciar a API. Em serviço pago, mova a migração para **Pre-Deploy Command** e deixe o Start Command apenas iniciar a aplicação; não execute ambos.
 - Em produção, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER` e `SMTP_PASSWORD` com um remetente verificado. No plano gratuito, portas SMTP 25, 465 e 587 são bloqueadas; use um provedor que ofereça 2525 com STARTTLS ou um plano que permita a porta desejada. Valide a entrega da mensagem antes de apresentar a recuperação de senha.
@@ -44,4 +58,4 @@ Arquitetura do DEI: **Vercel (React) → Render (API) → Supabase (PostgreSQL)*
 - Registre URL, commit publicado, migrações, resultados e evidências sem dados pessoais. Não libere produção até concluir o checklist.
 - Para reversão, retorne o frontend e a API a uma versão compatível com o banco atual. Não reverta migrações nem restaure backup automaticamente; avalie perda de dados e compatibilidade primeiro.
 
-Referências: [Vercel: configuração](https://vercel.com/docs/project-configuration/vercel-json), [Render: Blueprint](https://render.com/docs/blueprint-spec), [Render: SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render), [Supabase: Prisma](https://supabase.com/kb/troubleshooting/prisma-error-management-Cm5P_o).
+Referências: [Vercel: configuração](https://vercel.com/docs/project-configuration/vercel-json), [Render: Web Services](https://render.com/docs/web-services), [Render: Blueprint](https://render.com/docs/blueprint-spec), [Render: SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render), [Supabase: Prisma](https://supabase.com/docs/guides/database/prisma).
